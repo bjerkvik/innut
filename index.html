@@ -83,10 +83,67 @@
     .sync-status { text-align: center; font-size: 0.85rem; color: var(--muted); margin-top: 12px; min-height: 1.2em; }
     .hint { color: var(--muted); font-size: 0.8rem; margin-top: 8px; line-height: 1.4; }
     .empty { color: var(--muted); font-size: 0.9rem; padding: 8px 0; }
+
+    /* sticky top bar: brand + always-visible sync status + menu */
+    .topbar {
+      position: sticky; top: 0; z-index: 5; background: var(--bg);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 0 12px; margin-bottom: 6px;
+    }
+    .brand { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.5px; }
+    .brand .dot { color: var(--amber); }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+      border-radius: 999px; padding: 6px 11px; font-size: 0.72rem; font-weight: 600;
+      letter-spacing: 0.6px; text-transform: uppercase; cursor: pointer; font-family: inherit;
+    }
+    .sync-pill:active { transform: scale(0.96); }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .sync-dot.s-green { background: var(--green); box-shadow: 0 0 8px rgba(22,163,74,.7); }
+    .sync-dot.s-amber { background: var(--amber); box-shadow: 0 0 8px rgba(217,119,6,.7); animation: blink 1s infinite; }
+    .sync-dot.s-red { background: var(--red); box-shadow: 0 0 8px rgba(220,38,38,.7); }
+    .sync-dot.s-muted { background: var(--muted); }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+    .menu-btn {
+      background: var(--panel); border: 1px solid var(--line); color: var(--text);
+      border-radius: 10px; width: 38px; height: 34px; font-size: 1.05rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .menu-btn:active { transform: scale(0.96); }
+
+    /* bottom sheet (Backup & Sync menu) */
+    .backdrop { position: fixed; inset: 0; background: rgba(8,12,22,.6); opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 20; }
+    .backdrop.open { opacity: 1; pointer-events: auto; }
+    .sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 560px; margin: 0 auto;
+      background: var(--panel); border: 1px solid var(--line); border-bottom: none;
+      border-radius: 18px 18px 0 0; transform: translateY(100%);
+      transition: transform .3s cubic-bezier(.2,.85,.25,1);
+      max-height: 85dvh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom);
+    }
+    .sheet.open { transform: translateY(0); }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 8px; }
+    .sheet-head h2 { margin: 0; }
+    .sheet-close { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 9px; padding: 7px 14px; font-size: .9rem; font-weight: 600; cursor: pointer; }
+    .sheet-body { overflow-y: auto; padding: 4px 16px 18px; }
+    .sheet-status { font-size: 0.9rem; margin-top: 14px; min-height: 1.2em; color: var(--muted); font-weight: 600; }
+    .sheet-status.ok { color: var(--green); }
+    .sheet-status.err { color: var(--red); }
   </style>
 </head>
 <body>
-  <h1>inn<span class="dot">·</span>ut</h1>
+  <header class="topbar">
+    <span class="brand">inn<span class="dot">·</span>ut</span>
+    <div class="topbar-right">
+      <button class="sync-pill" id="sync-pill" title="Tap to sync now">
+        <span class="sync-dot s-muted" id="sync-dot"></span>
+        <span id="sync-text">…</span>
+      </button>
+      <button class="menu-btn" id="open-backup" aria-label="Backup & Sync" title="Backup & Sync">⚙</button>
+    </div>
+  </header>
 
   <section id="today"></section>
 
@@ -95,10 +152,10 @@
     <div id="history"></div>
   </section>
 
-  <section id="backup-wrap">
-    <h2>Backup &amp; Sync</h2>
-    <div class="card" id="backup"></div>
-    <div class="sync-status" id="sync-status"></div>
+  <div class="backdrop" id="backdrop"></div>
+  <section class="sheet" id="sheet-backup" aria-hidden="true">
+    <div class="sheet-head"><h2>Backup &amp; Sync</h2><button class="sheet-close" id="close-backup">Done</button></div>
+    <div class="sheet-body" id="backup"></div>
   </section>
 
   <script type="module">
@@ -311,22 +368,44 @@
     }
 
     // ---- Backup & token ----
+    function setBackupStatus(msg, kind) {
+      const n = document.getElementById('backup-status');
+      if (n) { n.textContent = msg; n.className = 'sheet-status' + (kind ? ' ' + kind : ''); }
+    }
+    function backupMessage(res) {
+      switch (res) {
+        case 'synced': return ['✓ Synced with GitHub', 'ok'];
+        case 'error': return ['✗ Could not sync — check your token', 'err'];
+        case 'offline': return ['Saved on this device — will sync when back online', ''];
+        case 'busy': return ['Syncing…', ''];
+        case 'local': return ['Enter a token, then tap Save', ''];
+        default: return ['', ''];
+      }
+    }
+    async function syncWithFeedback(working) {
+      setBackupStatus(working, '');
+      const [msg, kind] = backupMessage(await doFullSync(true));
+      setBackupStatus(msg, kind);
+    }
+
     function renderBackup() {
       const root = document.getElementById('backup');
       root.replaceChildren();
 
       const tokenInput = el('input', { type: 'password', placeholder: 'GitHub token (gist scope)', value: localStorage.getItem(LS_TOKEN) || '' });
-      const saveTokenBtn = el('button', { class: 'btn', text: 'Save', onclick: async () => {
+      const saveTokenBtn = el('button', { class: 'btn', text: 'Save', onclick: () => {
         localStorage.setItem(LS_TOKEN, tokenInput.value.trim());
-        await doFullSync(true);
+        syncWithFeedback('Saving & syncing…');
       } });
       root.appendChild(el('div', { class: 'token-field' }, [tokenInput, saveTokenBtn]));
 
       root.appendChild(el('div', { class: 'backup-actions' }, [
-        el('button', { class: 'btn secondary', text: 'Restore from GitHub', onclick: () => doFullSync(true) }),
+        el('button', { class: 'btn secondary', text: 'Restore from GitHub', onclick: () => syncWithFeedback('Restoring…') }),
         el('button', { class: 'btn secondary', text: 'Export', onclick: onExport }),
         el('button', { class: 'btn secondary', text: 'Import', onclick: onImport }),
       ]));
+
+      root.appendChild(el('div', { class: 'sheet-status', id: 'backup-status' }));
 
       root.appendChild(el('div', { class: 'hint', text: 'Your data auto-saves to a private GitHub gist. Keep the token in a password manager — it is your restore key if you ever clear browser data.' }));
     }
@@ -352,7 +431,14 @@
 
     // ---- Sync engine ----
     let syncTimer = null, syncing = false, dirty = false;
-    function setSyncStatus(s) { const n = document.getElementById('sync-status'); if (n) n.textContent = s; }
+    function setSync(stateCode, msg) {
+      const map = { local: ['s-muted', 'local only'], syncing: ['s-amber', 'syncing'], synced: ['s-green', 'synced'], offline: ['s-muted', 'offline'], error: ['s-red', 'error'] };
+      const [cls, label] = map[stateCode] || map.local;
+      const dot = document.getElementById('sync-dot'), txt = document.getElementById('sync-text'), pill = document.getElementById('sync-pill');
+      if (dot) dot.className = 'sync-dot ' + cls;
+      if (txt) txt.textContent = label;
+      if (pill) pill.title = msg || 'Tap to sync now';
+    }
     function scheduleSync() {
       dirty = true;
       clearTimeout(syncTimer);
@@ -360,9 +446,9 @@
     }
     async function doFullSync(pullFirst) {
       const token = localStorage.getItem(LS_TOKEN);
-      if (!token) { setSyncStatus('No token — saved locally only'); return; }
-      if (syncing) return;
-      syncing = true; setSyncStatus('Syncing…');
+      if (!token) { setSync('local'); return 'local'; }
+      if (syncing) return 'busy';
+      syncing = true; setSync('syncing');
       try {
         let gistId = localStorage.getItem(LS_GIST) || await sync.findGist(token);
         if (gistId) localStorage.setItem(LS_GIST, gistId);
@@ -372,15 +458,25 @@
         }
         gistId = await sync.pushGist(token, gistId, data);
         localStorage.setItem(LS_GIST, gistId);
-        dirty = false; setSyncStatus('Synced ✓');
+        dirty = false; setSync('synced');
+        return 'synced';
       } catch (e) {
-        setSyncStatus(navigator.onLine ? `Sync error: ${e.message}` : 'Offline — will retry');
+        setSync(navigator.onLine ? 'error' : 'offline', e.message);
+        return navigator.onLine ? 'error' : 'offline';
       } finally { syncing = false; }
     }
     window.addEventListener('online', () => { if (dirty) doFullSync(false); });
 
+    // ---- Backup & Sync menu (bottom sheet) ----
+    function openBackup() { renderBackup(); document.getElementById('sheet-backup').classList.add('open'); document.getElementById('backdrop').classList.add('open'); }
+    function closeSheet() { document.getElementById('sheet-backup').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
+
     // ---- boot ----
     function rerender() { renderToday(); renderHistory(); renderBackup(); }
+    document.getElementById('open-backup').addEventListener('click', openBackup);
+    document.getElementById('close-backup').addEventListener('click', closeSheet);
+    document.getElementById('backdrop').addEventListener('click', closeSheet);
+    document.getElementById('sync-pill').addEventListener('click', () => doFullSync(true));
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
     rerender();
     setInterval(tickRunning, 1000);
