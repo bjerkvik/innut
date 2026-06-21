@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#312E81" />
+  <title>Innut</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --indigo: #312E81;
+      --indigo-2: #4338CA;
+      --amber: #D97706;
+      --green: #16A34A;
+      --red: #DC2626;
+      --bg: #0F172A;
+      --panel: #1E293B;
+      --panel-2: #273449;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --line: #334155;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 1.4rem; letter-spacing: 0.5px; margin: 18px 0 4px; }
+    h1 .dot { color: var(--amber); }
+    h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 28px 0 10px; }
+    section { margin-bottom: 8px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+    .status { font-size: 1.1rem; margin-bottom: 14px; text-align: center; }
+    .status .since { color: var(--muted); }
+    .running { color: var(--amber); font-variant-numeric: tabular-nums; }
+    .clock-btn {
+      width: 100%; min-height: 140px; border: none; border-radius: 18px;
+      font-size: 2rem; font-weight: 700; color: #fff; letter-spacing: 1px;
+      cursor: pointer; transition: transform .05s ease, filter .15s ease;
+    }
+    .clock-btn:active { transform: scale(0.985); }
+    .clock-in { background: var(--green); }
+    .clock-out { background: var(--red); }
+    .totals { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 18px; gap: 12px; }
+    .net-hours { font-size: 3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .net-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; }
+    .flex { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .flex-pos { color: var(--green); }
+    .flex-neg { color: var(--red); }
+    .copy-btn, .btn {
+      background: var(--indigo-2); color: #fff; border: none; border-radius: 10px;
+      padding: 10px 14px; font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    }
+    .btn.secondary { background: var(--panel-2); border: 1px solid var(--line); }
+    .row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+    .row:first-child { border-top: none; }
+    .row input[type=time] {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+      border-radius: 8px; padding: 8px; font-size: 1rem; font-variant-numeric: tabular-nums;
+    }
+    .row .dash { color: var(--muted); }
+    .row .del { margin-left: auto; background: transparent; border: none; color: var(--red); font-size: 1.2rem; cursor: pointer; padding: 4px 8px; }
+    .lunch-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); }
+    .lunch-row input { width: 70px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 1rem; }
+    .hist-day { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+    .hist-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
+    .hist-head .date { font-weight: 600; }
+    .hist-head .wd { color: var(--muted); font-size: 0.85rem; }
+    .hist-head .net { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .hist-head .fx { font-size: 0.85rem; font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+    .hist-body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+    .hist-body[hidden] { display: none; }
+    .add-btn { background: transparent; border: 1px dashed var(--line); color: var(--muted); border-radius: 8px; padding: 8px; width: 100%; margin-top: 8px; cursor: pointer; }
+    .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .token-field { display: flex; gap: 8px; margin-top: 8px; }
+    .token-field input { flex: 1; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 0.95rem; }
+    .sync-status { text-align: center; font-size: 0.85rem; color: var(--muted); margin-top: 12px; min-height: 1.2em; }
+    .hint { color: var(--muted); font-size: 0.8rem; margin-top: 8px; line-height: 1.4; }
+    .empty { color: var(--muted); font-size: 0.9rem; padding: 8px 0; }
+  </style>
+</head>
+<body>
+  <h1>inn<span class="dot">·</span>ut</h1>
+
+  <section id="today"></section>
+
+  <section id="history-wrap">
+    <h2>History</h2>
+    <div id="history"></div>
+  </section>
+
+  <section id="backup-wrap">
+    <h2>Backup &amp; Sync</h2>
+    <div class="card" id="backup"></div>
+    <div class="sync-status" id="sync-status"></div>
+  </section>
+
+  <script type="module">
+    import * as calc from './calc.js';
+    import * as state from './state.js';
+    import { mergeData } from './merge.js';
+    import * as sync from './sync.js';
+
+    const LS_DATA = 'innut.data', LS_TOKEN = 'innut.token', LS_GIST = 'innut.gistId';
+    const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const expanded = new Set(); // which history dates are open
+
+    function localNow() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return {
+        date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+        time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        iso: d.toISOString(),
+      };
+    }
+    const newCtx = () => ({ id: crypto.randomUUID(), now: new Date().toISOString() });
+
+    // ---- persistence ----
+    let data = loadData();
+    function loadData() {
+      try { return JSON.parse(localStorage.getItem(LS_DATA)) || state.emptyData(); }
+      catch { return state.emptyData(); }
+    }
+    function saveData() { localStorage.setItem(LS_DATA, JSON.stringify(data)); scheduleSync(); }
+
+    // ---- tiny DOM helper ----
+    function el(tag, props = {}, children = []) {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+        else if (k === 'hidden') { if (v) n.setAttribute('hidden', ''); }
+        else n.setAttribute(k, v);
+      }
+      for (const c of [].concat(children)) if (c) n.appendChild(c);
+      return n;
+    }
+
+    // ---- editable session rows for a given date ----
+    function sessionRows(date) {
+      const rows = data.sessions
+        .filter((s) => s.date === date)
+        .sort((a, b) => a.start.localeCompare(b.start));
+      const frag = document.createDocumentFragment();
+      if (rows.length === 0) frag.appendChild(el('div', { class: 'empty', text: 'No sessions yet.' }));
+      for (const s of rows) {
+        const startEl = el('input', { type: 'time', value: s.start });
+        const endEl = el('input', { type: 'time', value: s.end || '' });
+        const commit = () => commitSessionEdit(s.id, startEl, endEl);
+        startEl.addEventListener('change', commit);
+        endEl.addEventListener('change', commit);
+        frag.appendChild(el('div', { class: 'row' }, [
+          startEl,
+          el('span', { class: 'dash', text: '–' }),
+          endEl,
+          el('button', { class: 'del', text: '✕', title: 'Delete', onclick: () => onDeleteSession(s.id) }),
+        ]));
+      }
+      frag.appendChild(el('button', { class: 'add-btn', text: '+ add session', onclick: () => onAddSession(date) }));
+      return frag;
+    }
+
+    function lunchRow(date) {
+      const minutes = calc.effectiveLunchMinutes(date, data.lunchOverrides);
+      const input = el('input', { type: 'number', min: '0', step: '5', value: String(minutes) });
+      input.addEventListener('change', () => onLunchChange(date, input.value));
+      return el('div', { class: 'lunch-row' }, [
+        el('span', { text: 'Lunch deduction:' }), input, el('span', { text: 'min' }),
+      ]);
+    }
+
+    function commitSessionEdit(id, startEl, endEl) {
+      const start = startEl.value;
+      const end = endEl.value || null;
+      if (!start) { alert('Start time is required'); rerender(); return; }
+      if (end !== null) {
+        try { calc.minutesBetween(start, end); }
+        catch { alert('End time must be after start time'); rerender(); return; }
+      }
+      data = state.editSession(data, id, { start, end }, newCtx());
+      saveData(); rerender();
+    }
+    function onAddSession(date) {
+      data = state.addSession(data, { date, start: '09:00', end: '17:00' }, newCtx());
+      saveData(); rerender();
+    }
+    function onDeleteSession(id) {
+      data = state.deleteSession(data, id, newCtx());
+      saveData(); rerender();
+    }
+    function onLunchChange(date, value) {
+      const minutes = Math.max(0, Math.round(Number(value) || 0));
+      data = state.setLunchOverride(data, date, minutes, newCtx());
+      saveData(); rerender();
+    }
+
+    // ---- Today ----
+    function flexEl(flex) {
+      const sign = flex > 0 ? '+' : '';
+      return el('span', { class: 'flex ' + (flex < 0 ? 'flex-neg' : 'flex-pos'), text: `${sign}${calc.formatHours(flex)}` });
+    }
+
+    function renderToday() {
+      const now = localNow();
+      const today = now.date;
+      const open = state.findOpenSession(data);
+      const root = document.getElementById('today');
+      root.replaceChildren();
+
+      const card = el('div', { class: 'card' });
+
+      // status
+      const status = el('div', { class: 'status' });
+      if (open) {
+        status.appendChild(el('span', { text: 'Clocked ' }));
+        status.appendChild(el('strong', { text: 'IN' }));
+        status.appendChild(el('span', { class: 'since', text: ` since ${open.start} · ` }));
+        status.appendChild(el('span', { class: 'running', id: 'running', text: runningText(open) }));
+      } else {
+        status.appendChild(el('span', { text: 'Clocked ' }));
+        status.appendChild(el('strong', { text: 'OUT' }));
+      }
+      card.appendChild(status);
+
+      // big toggle
+      card.appendChild(el('button', {
+        class: 'clock-btn ' + (open ? 'clock-out' : 'clock-in'),
+        text: open ? 'Clock Out' : 'Clock In',
+        onclick: onToggle,
+      }));
+
+      // today's sessions + lunch
+      card.appendChild(el('div', { style: 'margin-top:16px' }, [sessionRows(today)]));
+      card.appendChild(lunchRow(today));
+
+      // totals
+      const d = calc.computeDay(data, today);
+      const copyBtn = el('button', { class: 'copy-btn', text: 'Copy' });
+      copyBtn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(calc.formatHours(d.netHours)); copyBtn.textContent = 'Copied ✓'; }
+        catch { copyBtn.textContent = calc.formatHours(d.netHours); }
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+      });
+      card.appendChild(el('div', { class: 'totals' }, [
+        el('div', {}, [
+          el('div', { class: 'net-label', text: 'Net hours today' }),
+          el('div', { class: 'net-hours', text: calc.formatHours(d.netHours) }),
+        ]),
+        el('div', { style: 'text-align:right' }, [
+          el('div', { class: 'net-label', text: 'Flex' }),
+          flexEl(d.flex),
+        ]),
+        copyBtn,
+      ]));
+
+      root.appendChild(card);
+    }
+
+    function runningText(open) {
+      const startMs = new Date(`${open.date}T${open.start}:00`).getTime();
+      const diff = Date.now() - startMs;
+      const m = Math.max(0, Math.floor(diff / 60000));
+      return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+    }
+    function tickRunning() {
+      const open = state.findOpenSession(data);
+      const node = document.getElementById('running');
+      if (open && node) node.textContent = runningText(open);
+    }
+
+    function onToggle() {
+      const now = localNow();
+      try {
+        data = state.findOpenSession(data)
+          ? state.clockOut(data, { time: now.time }, newCtx())
+          : state.clockIn(data, { date: now.date, time: now.time }, newCtx());
+      } catch (e) { alert(e.message); return; }
+      saveData(); rerender();
+    }
+
+    // ---- History ----
+    function renderHistory() {
+      const today = localNow().date;
+      const root = document.getElementById('history');
+      root.replaceChildren();
+      const dates = [...new Set(data.sessions.map((s) => s.date))].filter((dt) => dt !== today).sort().reverse();
+      if (dates.length === 0) {
+        root.appendChild(el('div', { class: 'empty', text: 'No earlier days yet.' }));
+        return;
+      }
+      for (const date of dates) {
+        const d = calc.computeDay(data, date);
+        const isOpen = expanded.has(date);
+        const head = el('div', { class: 'hist-head', onclick: () => { isOpen ? expanded.delete(date) : expanded.add(date); rerender(); } }, [
+          el('span', { class: 'date', text: date }),
+          el('span', { class: 'wd', text: WD[d.weekday] }),
+          el('span', { class: 'net', text: calc.formatHours(d.netHours) }),
+          el('span', { class: 'fx ' + (d.flex < 0 ? 'flex-neg' : 'flex-pos'), text: (d.flex > 0 ? '+' : '') + calc.formatHours(d.flex) }),
+        ]);
+        const body = el('div', { class: 'hist-body', hidden: !isOpen }, [sessionRows(date), lunchRow(date)]);
+        root.appendChild(el('div', { class: 'hist-day' }, [head, body]));
+      }
+    }
+
+    // ---- Backup & token ----
+    function renderBackup() {
+      const root = document.getElementById('backup');
+      root.replaceChildren();
+
+      const tokenInput = el('input', { type: 'password', placeholder: 'GitHub token (gist scope)', value: localStorage.getItem(LS_TOKEN) || '' });
+      const saveTokenBtn = el('button', { class: 'btn', text: 'Save', onclick: async () => {
+        localStorage.setItem(LS_TOKEN, tokenInput.value.trim());
+        await doFullSync(true);
+      } });
+      root.appendChild(el('div', { class: 'token-field' }, [tokenInput, saveTokenBtn]));
+
+      root.appendChild(el('div', { class: 'backup-actions' }, [
+        el('button', { class: 'btn secondary', text: 'Restore from GitHub', onclick: () => doFullSync(true) }),
+        el('button', { class: 'btn secondary', text: 'Export', onclick: onExport }),
+        el('button', { class: 'btn secondary', text: 'Import', onclick: onImport }),
+      ]));
+
+      root.appendChild(el('div', { class: 'hint', text: 'Your data auto-saves to a private GitHub gist. Keep the token in a password manager — it is your restore key if you ever clear browser data.' }));
+    }
+
+    function onExport() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = el('a', { href: URL.createObjectURL(blob), download: 'innut-backup.json' });
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    function onImport() {
+      const input = el('input', { type: 'file', accept: 'application/json' });
+      input.addEventListener('change', async () => {
+        const file = input.files[0]; if (!file) return;
+        try {
+          const incoming = JSON.parse(await file.text());
+          data = mergeData(data, incoming);
+          localStorage.setItem(LS_DATA, JSON.stringify(data));
+          rerender(); scheduleSync();
+        } catch (e) { alert('Could not import: ' + e.message); }
+      });
+      input.click();
+    }
+
+    // ---- Sync engine ----
+    let syncTimer = null, syncing = false, dirty = false;
+    function setSyncStatus(s) { const n = document.getElementById('sync-status'); if (n) n.textContent = s; }
+    function scheduleSync() {
+      dirty = true;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => doFullSync(false), 2000);
+    }
+    async function doFullSync(pullFirst) {
+      const token = localStorage.getItem(LS_TOKEN);
+      if (!token) { setSyncStatus('No token — saved locally only'); return; }
+      if (syncing) return;
+      syncing = true; setSyncStatus('Syncing…');
+      try {
+        let gistId = localStorage.getItem(LS_GIST) || await sync.findGist(token);
+        if (gistId) localStorage.setItem(LS_GIST, gistId);
+        if (pullFirst && gistId) {
+          const remote = await sync.pullGist(token, gistId);
+          if (remote) { data = mergeData(data, remote); localStorage.setItem(LS_DATA, JSON.stringify(data)); rerender(); }
+        }
+        gistId = await sync.pushGist(token, gistId, data);
+        localStorage.setItem(LS_GIST, gistId);
+        dirty = false; setSyncStatus('Synced ✓');
+      } catch (e) {
+        setSyncStatus(navigator.onLine ? `Sync error: ${e.message}` : 'Offline — will retry');
+      } finally { syncing = false; }
+    }
+    window.addEventListener('online', () => { if (dirty) doFullSync(false); });
+
+    // ---- boot ----
+    function rerender() { renderToday(); renderHistory(); renderBackup(); }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    rerender();
+    setInterval(tickRunning, 1000);
+    doFullSync(true);
+  </script>
+</body>
+</html>
