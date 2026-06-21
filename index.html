@@ -477,7 +477,13 @@
     document.getElementById('close-backup').addEventListener('click', closeSheet);
     document.getElementById('backdrop').addEventListener('click', closeSheet);
     document.getElementById('sync-pill').addEventListener('click', () => doFullSync(true));
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloaded) return; reloaded = true; window.location.reload();
+      });
+    }
     rerender();
     setInterval(tickRunning, 1000);
     doFullSync(true);
