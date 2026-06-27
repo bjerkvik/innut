@@ -23,13 +23,12 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0;
+      margin: 0 auto;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);
       max-width: 560px;
-      margin: 0 auto;
     }
     h1 { font-size: 1.4rem; letter-spacing: 0.5px; margin: 18px 0 4px; }
     h1 .dot { color: var(--amber); }
@@ -77,6 +76,20 @@
     .hist-body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
     .hist-body[hidden] { display: none; }
     .add-btn { background: transparent; border: 1px dashed var(--line); color: var(--muted); border-radius: 8px; padding: 8px; width: 100%; margin-top: 8px; cursor: pointer; }
+    .chev { color: var(--muted); font-size: 0.75rem; width: 11px; flex: none; text-align: center; }
+
+    /* history: weeks contain days */
+    .week-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
+    .week-head { display: flex; align-items: center; gap: 10px; padding: 13px 14px; cursor: pointer; }
+    .week-head .week-label { font-weight: 700; }
+    .week-head .net { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .week-head .fx { font-size: 0.85rem; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; }
+    .week-body { padding: 6px 8px 10px; border-top: 1px solid var(--line); }
+    .week-body[hidden] { display: none; }
+    .week-body .hist-day { background: var(--panel-2); border-radius: 10px; margin-bottom: 6px; }
+    .week-body .hist-day:last-child { margin-bottom: 0; }
+    .today-row .wd { color: var(--amber); font-weight: 600; }
+    .today-row .chev { color: var(--amber); }
     .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     .token-field { display: flex; gap: 8px; margin-top: 8px; }
     .token-field input { flex: 1; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 0.95rem; }
@@ -90,6 +103,29 @@
       display: flex; align-items: center; justify-content: space-between;
       padding: 14px 0 12px; margin-bottom: 6px;
     }
+    /* collapsing header: compact clock bar that slides in once the Today button scrolls under the bar */
+    .miniclock {
+      position: absolute; top: 100%; left: 0; right: 0;
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0 11px; background: var(--bg); border-bottom: 1px solid var(--line);
+      opacity: 0; transform: translateY(-8px); pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .miniclock.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .mini-status {
+      display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+      background: none; border: none; color: var(--text); font-family: inherit;
+      font-size: 0.95rem; padding: 6px 0; cursor: pointer; text-align: left;
+    }
+    .mini-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+    .mini-dot.on { background: var(--amber); box-shadow: 0 0 8px rgba(217,119,6,.7); animation: blink 1.4s infinite; }
+    .mini-status .sub { color: var(--amber); font-variant-numeric: tabular-nums; }
+    .mini-status .mini-flex { margin-left: auto; font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; padding-right: 2px; }
+    .mini-toggle {
+      flex: none; border: none; border-radius: 10px; color: #fff;
+      padding: 9px 18px; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: transform .05s ease;
+    }
+    .mini-toggle:active { transform: scale(0.96); }
     .brand { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.5px; }
     .brand .dot { color: var(--amber); }
     .topbar-right { display: flex; align-items: center; gap: 8px; }
@@ -143,6 +179,7 @@
       </button>
       <button class="menu-btn" id="open-backup" aria-label="Backup & Sync" title="Backup & Sync">⚙</button>
     </div>
+    <div class="miniclock" id="miniclock"></div>
   </header>
 
   <section id="today"></section>
@@ -167,6 +204,7 @@
     const LS_DATA = 'innut.data', LS_TOKEN = 'innut.token', LS_GIST = 'innut.gistId';
     const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const expanded = new Set(); // which history dates are open
+    const expandedWeeks = new Set(); // which weeks (Monday keys) are open
 
     function localNow() {
       const d = new Date();
@@ -287,12 +325,14 @@
       }
       card.appendChild(status);
 
-      // big toggle
-      card.appendChild(el('button', {
+      // big toggle (also the sentinel that drives the collapsing header)
+      const toggleBtn = el('button', {
         class: 'clock-btn ' + (open ? 'clock-out' : 'clock-in'),
         text: open ? 'Clock Out' : 'Clock In',
         onclick: onToggle,
-      }));
+      });
+      card.appendChild(toggleBtn);
+      observeClockBtn(toggleBtn);
 
       // today's sessions + lunch
       card.appendChild(el('div', { style: 'margin-top:16px' }, [sessionRows(today)]));
@@ -321,6 +361,21 @@
       root.appendChild(card);
     }
 
+    // compact clock in the sticky header, revealed once the big button scrolls away
+    function renderMiniClock() {
+      const open = state.findOpenSession(data);
+      const d = calc.computeDay(data, localNow().date);
+      const status = el('button', { class: 'mini-status', onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }), title: 'Back to top' }, [
+        el('span', { class: 'mini-dot' + (open ? ' on' : '') }),
+        open
+          ? el('span', {}, [el('strong', { text: 'IN' }), el('span', { class: 'sub', id: 'running-mini', text: ' · ' + runningText(open) })])
+          : el('strong', { text: 'OUT' }),
+        el('span', { class: 'mini-flex ' + (d.flex < 0 ? 'flex-neg' : 'flex-pos'), text: (d.flex > 0 ? '+' : '') + calc.formatHours(d.flex) }),
+      ]);
+      const toggle = el('button', { class: 'mini-toggle ' + (open ? 'clock-out' : 'clock-in'), text: open ? 'Clock Out' : 'Clock In', onclick: onToggle });
+      document.getElementById('miniclock').replaceChildren(status, toggle);
+    }
+
     function runningText(open) {
       const startMs = new Date(`${open.date}T${open.start}:00`).getTime();
       const diff = Date.now() - startMs;
@@ -329,8 +384,12 @@
     }
     function tickRunning() {
       const open = state.findOpenSession(data);
+      if (!open) return;
+      const t = runningText(open);
       const node = document.getElementById('running');
-      if (open && node) node.textContent = runningText(open);
+      if (node) node.textContent = t;
+      const mini = document.getElementById('running-mini');
+      if (mini) mini.textContent = ' · ' + t;
     }
 
     function onToggle() {
@@ -343,28 +402,54 @@
       saveData(); rerender();
     }
 
-    // ---- History ----
+    // ---- History (grouped by Mon–Sun week) ----
+    const fx = (flex) => el('span', { class: 'fx ' + (flex < 0 ? 'flex-neg' : 'flex-pos'), text: (flex > 0 ? '+' : '') + calc.formatHours(flex) });
+
     function renderHistory() {
       const today = localNow().date;
       const root = document.getElementById('history');
       root.replaceChildren();
-      const dates = [...new Set(data.sessions.map((s) => s.date))].filter((dt) => dt !== today).sort().reverse();
-      if (dates.length === 0) {
-        root.appendChild(el('div', { class: 'empty', text: 'No earlier days yet.' }));
+      const weeks = calc.groupWeeks(data);
+      if (weeks.length === 0) {
+        root.appendChild(el('div', { class: 'empty', text: 'No history yet.' }));
         return;
       }
-      for (const date of dates) {
-        const d = calc.computeDay(data, date);
-        const isOpen = expanded.has(date);
-        const head = el('div', { class: 'hist-head', onclick: () => { isOpen ? expanded.delete(date) : expanded.add(date); rerender(); } }, [
-          el('span', { class: 'date', text: date }),
-          el('span', { class: 'wd', text: WD[d.weekday] }),
-          el('span', { class: 'net', text: calc.formatHours(d.netHours) }),
-          el('span', { class: 'fx ' + (d.flex < 0 ? 'flex-neg' : 'flex-pos'), text: (d.flex > 0 ? '+' : '') + calc.formatHours(d.flex) }),
+      for (const week of weeks) {
+        const isOpen = expandedWeeks.has(week.mondayKey);
+        const head = el('div', { class: 'week-head', onclick: () => { isOpen ? expandedWeeks.delete(week.mondayKey) : expandedWeeks.add(week.mondayKey); rerender(); } }, [
+          el('span', { class: 'chev', text: isOpen ? '▾' : '▸' }),
+          el('span', { class: 'week-label', text: calc.weekLabel(week.mondayKey, today) }),
+          el('span', { class: 'net', text: calc.formatHours(week.net) }),
+          fx(week.flex),
         ]);
-        const body = el('div', { class: 'hist-body', hidden: !isOpen }, [sessionRows(date), lunchRow(date)]);
-        root.appendChild(el('div', { class: 'hist-day' }, [head, body]));
+        const body = el('div', { class: 'week-body', hidden: !isOpen }, week.days.map((d) => dayRow(d, today)));
+        root.appendChild(el('div', { class: 'week-card' }, [head, body]));
       }
+    }
+
+    function dayRow(d, today) {
+      // Today is read-only here — edited only in the Today card above; tapping scrolls up to it.
+      if (d.date === today) {
+        return el('div', { class: 'hist-day' }, [
+          el('div', { class: 'hist-head today-row', title: 'Edit today in the card above', onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, [
+            el('span', { class: 'chev', text: '↑' }),
+            el('span', { class: 'date', text: d.date }),
+            el('span', { class: 'wd', text: 'Today' }),
+            el('span', { class: 'net', text: calc.formatHours(d.netHours) }),
+            fx(d.flex),
+          ]),
+        ]);
+      }
+      const isOpen = expanded.has(d.date);
+      const head = el('div', { class: 'hist-head', onclick: () => { isOpen ? expanded.delete(d.date) : expanded.add(d.date); rerender(); } }, [
+        el('span', { class: 'chev', text: isOpen ? '▾' : '▸' }),
+        el('span', { class: 'date', text: d.date }),
+        el('span', { class: 'wd', text: WD[d.weekday] }),
+        el('span', { class: 'net', text: calc.formatHours(d.netHours) }),
+        fx(d.flex),
+      ]);
+      const body = el('div', { class: 'hist-body', hidden: !isOpen }, [sessionRows(d.date), lunchRow(d.date)]);
+      return el('div', { class: 'hist-day' }, [head, body]);
     }
 
     // ---- Backup & token ----
@@ -471,8 +556,24 @@
     function openBackup() { renderBackup(); document.getElementById('sheet-backup').classList.add('open'); document.getElementById('backdrop').classList.add('open'); }
     function closeSheet() { document.getElementById('sheet-backup').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
 
+    // ---- collapsing header: reveal the mini clock when the big button leaves the top ----
+    let collapseObserver = null;
+    function observeClockBtn(btn) {
+      if (!collapseObserver) return;
+      collapseObserver.disconnect();
+      collapseObserver.observe(btn);
+    }
+    function setupCollapseObserver() {
+      const mini = document.getElementById('miniclock');
+      const tbH = document.querySelector('.topbar').offsetHeight || 56;
+      collapseObserver = new IntersectionObserver(
+        ([e]) => mini.classList.toggle('show', !e.isIntersecting),
+        { rootMargin: `-${tbH}px 0px 0px 0px`, threshold: 0 },
+      );
+    }
+
     // ---- boot ----
-    function rerender() { renderToday(); renderHistory(); renderBackup(); }
+    function rerender() { renderToday(); renderMiniClock(); renderHistory(); renderBackup(); }
     document.getElementById('open-backup').addEventListener('click', openBackup);
     document.getElementById('close-backup').addEventListener('click', closeSheet);
     document.getElementById('backdrop').addEventListener('click', closeSheet);
@@ -484,6 +585,8 @@
         if (reloaded) return; reloaded = true; window.location.reload();
       });
     }
+    expandedWeeks.add(calc.weekStartKey(localNow().date)); // current week open by default
+    setupCollapseObserver();
     rerender();
     setInterval(tickRunning, 1000);
     doFullSync(true);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   parseHM, minutesBetween, dayGrossMinutes, isWeekend, defaultLunchMinutes,
   effectiveLunchMinutes, dayNetMinutes, roundHours, dayNorm, dailyFlex,
-  formatHours, computeDay,
+  formatHours, computeDay, weekStartKey, weekLabel, groupWeeks,
 } from './calc.js';
 
 test('parseHM converts HH:MM to minutes', () => {
@@ -69,6 +69,49 @@ test('dailyFlex subtracts the norm', () => {
 test('formatHours always shows 2 decimals', () => {
   assert.equal(formatHours(7), '7.00');
   assert.equal(formatHours(7.666), '7.67');
+});
+
+test('weekStartKey returns the Monday of the week (Mon–Sun)', () => {
+  assert.equal(weekStartKey('2026-06-22'), '2026-06-22'); // Monday → itself
+  assert.equal(weekStartKey('2026-06-23'), '2026-06-22'); // Tuesday
+  assert.equal(weekStartKey('2026-06-27'), '2026-06-22'); // Saturday
+  assert.equal(weekStartKey('2026-06-21'), '2026-06-15'); // Sunday → previous Monday
+  assert.equal(weekStartKey('2026-07-01'), '2026-06-29'); // crosses month back to June
+});
+
+test('weekLabel names the current and prior weeks, ranges the rest', () => {
+  const today = '2026-06-27'; // current week starts Mon 2026-06-22
+  assert.equal(weekLabel('2026-06-22', today), 'This week');
+  assert.equal(weekLabel('2026-06-15', today), 'Last week');
+  assert.equal(weekLabel('2026-06-08', today), 'Jun 8 – 14');
+});
+
+test('weekLabel handles cross-month spans and past years', () => {
+  assert.equal(weekLabel('2026-06-29', '2026-07-15'), 'Jun 29 – Jul 5');
+  assert.equal(weekLabel('2025-06-09', '2026-06-27'), 'Jun 9 – 15, 2025');
+});
+
+test('groupWeeks buckets days into Mon–Sun weeks, newest first, summing totals', () => {
+  const data = {
+    sessions: [
+      { id: 'a', date: '2026-06-23', start: '07:40', end: '12:00' }, // Tue net 7.0  flex -0.5
+      { id: 'b', date: '2026-06-23', start: '12:30', end: '15:30' },
+      { id: 'c', date: '2026-06-24', start: '09:00', end: '17:00' }, // Wed net 7.67 flex 0.17
+      { id: 'd', date: '2026-06-15', start: '08:00', end: '16:00' }, // prev Mon net 7.67 flex 0.17
+    ],
+    lunchOverrides: {},
+  };
+  const weeks = groupWeeks(data);
+  assert.equal(weeks.length, 2);
+
+  assert.equal(weeks[0].mondayKey, '2026-06-22'); // newest week first
+  assert.equal(weeks[0].net, 14.67);              // 7.0 + 7.67
+  assert.equal(weeks[0].flex, -0.33);             // -0.5 + 0.17
+  assert.deepEqual(weeks[0].days.map((d) => d.date), ['2026-06-24', '2026-06-23']); // newest day first
+
+  assert.equal(weeks[1].mondayKey, '2026-06-15');
+  assert.equal(weeks[1].net, 7.67);
+  assert.equal(weeks[1].flex, 0.17);
 });
 
 test('computeDay aggregates a full weekday', () => {

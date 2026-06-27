@@ -51,6 +51,68 @@ export function formatHours(h) {
   return h.toFixed(2);
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function toKey(dt) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+}
+
+// Shift a YYYY-MM-DD key by whole calendar days. Uses setDate() on local date
+// components — NOT epoch-ms arithmetic — so it never crosses a DST boundary and
+// lands on the wrong calendar day (e.g. 23:00 the previous Sunday).
+function addDays(dateStr, n) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + n);
+  return toKey(dt);
+}
+
+// Monday (YYYY-MM-DD) of the Mon–Sun week containing dateStr, in local time.
+export function weekStartKey(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const offset = (dt.getDay() + 6) % 7; // days since Monday (Mon=0 … Sun=6)
+  return addDays(dateStr, -offset);
+}
+
+// Human label for a week given its Monday key and today's date.
+export function weekLabel(mondayKey, todayStr) {
+  const currentMonday = weekStartKey(todayStr);
+  if (mondayKey === currentMonday) return 'This week';
+  if (mondayKey === addDays(currentMonday, -7)) return 'Last week';
+
+  const sundayKey = addDays(mondayKey, 6);
+  const [my, mm, md] = mondayKey.split('-').map(Number);
+  const [sy, sm, sd] = sundayKey.split('-').map(Number);
+  const start = `${MONTHS[mm - 1]} ${md}`;
+  const end = mm === sm ? `${sd}` : `${MONTHS[sm - 1]} ${sd}`;
+  const curYear = Number(todayStr.slice(0, 4));
+  const suffix = my === curYear && sy === curYear ? '' : `, ${sy}`;
+  return `${start} – ${end}${suffix}`;
+}
+
+// Group all session days into Mon–Sun weeks, newest week first, each week
+// carrying its summed net/flex and its days (computeDay objects) newest first.
+export function groupWeeks(data) {
+  const byWeek = new Map();
+  for (const date of new Set(data.sessions.map((s) => s.date))) {
+    const key = weekStartKey(date);
+    if (!byWeek.has(key)) byWeek.set(key, []);
+    byWeek.get(key).push(date);
+  }
+  const weeks = [];
+  for (const [mondayKey, dates] of byWeek) {
+    const days = dates.sort().reverse().map((date) => computeDay(data, date));
+    // Sum the per-day displayed values so the week header always equals the
+    // sum of its visible day rows (no raw-minute rounding drift).
+    const net = Math.round(days.reduce((s, d) => s + d.netHours, 0) * 100) / 100;
+    const flex = Math.round(days.reduce((s, d) => s + d.flex, 0) * 100) / 100;
+    weeks.push({ mondayKey, net, flex, days });
+  }
+  return weeks.sort((a, b) => b.mondayKey.localeCompare(a.mondayKey));
+}
+
 export function computeDay(data, dateStr) {
   const daySessions = data.sessions.filter((s) => s.date === dateStr);
   const grossMinutes = dayGrossMinutes(daySessions);
