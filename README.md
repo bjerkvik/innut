@@ -1,77 +1,71 @@
-# Innut — personal flexitime clock
+# Innut
 
-A tiny, local-first web app that replaces the old **WinTid** clock. One big **inn·ut**
-button: tap to clock in, tap to clock out. It sums multiple sessions per day, subtracts a
-lunch break, and shows your **net hours as an exact 2-decimal number** to type into xledger —
-plus a daily **flex ±** against the 7.5 h norm.
+A small, local-first web app that replaces the old WinTid time clock. One big button: tap it to
+clock in, tap it again to clock out. It adds up every session in a day, subtracts your lunch break,
+and shows the net time as an exact two-decimal number.
 
-No framework, no build step, no dependencies. Data lives in the browser (`localStorage`) and
-auto-mirrors to a **private GitHub Gist** so it survives clearing browser data.
+<p align="center">
+  <img src="docs/screenshot.jpg" width="320"
+       alt="Innut on a phone: one big Clock In button, today's net hours and flex, and history grouped by week" />
+</p>
 
-## Daily rules baked in
+No framework, no build step, no dependencies. Your data lives in the browser (`localStorage`) and
+mirrors to a private GitHub Gist, so it survives clearing browser data or switching devices.
 
-- A full normal weekday nets to **7.50 h** (07:40–15:30 minus the 20-min spisetid).
-- **Lunch default:** 20 min on weekdays (Mon–Fri), 0 min on weekends — **editable per day**
-  (set a public holiday to 0 manually).
-- **Daily norm:** 7.5 h weekdays, 0 h weekends, so all weekend work shows as positive flex.
-- Net hours = total worked − lunch, clamped at 0, rounded to 2 decimals.
+## The daily rules it bakes in
+
+- A full weekday is **7.5 h** of work plus a 20-minute lunch break.
+- Lunch defaults to 20 minutes on weekdays and 0 on weekends, and you can change it per day.
+- The daily norm is 7.5 h on weekdays and 0 on weekends, so any weekend work shows up as positive flex.
+- Net hours = time worked minus lunch, never below 0, rounded to two decimals.
 
 ## Run the tests
 
 ```bash
-npm test          # node --test — covers calc, merge, state, and sync
+npm test    # node --test, covers calc, merge, state, and sync
 ```
 
 ## Local development
-
-ES modules need to be served over HTTP (not opened as `file://`):
 
 ```bash
 python -m http.server 8000
 # then open http://localhost:8000
 ```
 
-(Re)generate the PWA icons after changing `tools/make-icons.js`:
+To regenerate the PWA icons after editing `tools/make-icons.js`:
 
 ```bash
-node tools/make-icons.js   # writes icon-192.png and icon-512.png
+node tools/make-icons.js    # writes icon-192.png and icon-512.png
 ```
 
-## Deploy to GitHub Pages
+## Set up sync (one time)
 
-1. Create a GitHub repo named `innut` and push this folder to it.
-2. Repo **Settings → Pages → Build and deployment → Source: Deploy from a branch**, select
-   your branch and **/ (root)**, save.
-3. Wait for the published URL (e.g. `https://<you>.github.io/innut/`).
+1. On GitHub, open **Settings → Developer settings → Personal access tokens → Tokens (classic) →
+   Generate new token**. Give it the **`gist`** scope and nothing else, then copy the token.
+2. Open the app, paste the token into the **Backup & Sync** field, and tap **Save**. The app creates
+   a private gist called `innut-data.json` and pushes your data to it.
+3. Save the token in a password manager. It is your restore key: if you ever clear browser data or
+   move to a new phone, paste the token and tap **Restore from GitHub** to get everything back.
 
-## Set up durable sync (one-time)
+## Install it on an Android phone
 
-1. GitHub → **Settings → Developer settings → Personal access tokens → Tokens (classic) →
-   Generate new token**. Give it the **`gist`** scope only. Copy the token.
-2. Open the app, paste the token into the **Backup & Sync** field, tap **Save**. The app
-   creates a private gist named `innut-data.json` and pushes your data to it.
-3. **Save the token in a password manager.** It is your restore key: if you ever clear browser
-   data or switch phones, paste the token and tap **Restore from GitHub** to get everything back.
+Open the [live app](https://bjerkvik.github.io/innut/) in Chrome, then tap **⋮ → Add to Home
+screen**. It launches full-screen like a native app and works offline.
 
-## Install on your Android phone
+## Backups
 
-Open the Pages URL in **Chrome → ⋮ → Add to Home screen**. It launches full-screen like a
-native app and works offline.
-
-## Backup safety net
-
-Besides gist sync, **Export** downloads a full `innut-backup.json`, and **Import** merges a
-backup file back in (safe to import on top of existing data — entries merge by id).
+Besides gist sync, **Export** downloads a full `innut-backup.json`, and **Import** merges a backup
+back in. Importing on top of existing data is safe, since entries merge by id.
 
 ## Files
 
-| File | Responsibility |
+| File | What it does |
 | --- | --- |
-| `index.html` | UI + styling + app wiring (the only browser entry point) |
-| `calc.js` | pure calculations (durations, lunch default, net, flex, rounding) |
-| `merge.js` | pure sync-merge / conflict resolution |
-| `state.js` | pure state transitions (clock in/out, edit, delete, lunch override) |
-| `sync.js` | GitHub Gist read/push |
-| `sw.js`, `manifest.webmanifest`, `icon-*.png` | PWA install + offline shell |
-| `*.test.js` | Node test-runner unit tests (no dependencies) |
+| `index.html` | UI, styling, and app wiring (the only browser entry point) |
+| `calc.js` | pure calculations: durations, default lunch, net, flex, rounding |
+| `merge.js` | pure sync-merge and conflict resolution |
+| `state.js` | pure state transitions: clock in/out, edit, delete, lunch override |
+| `sync.js` | reading from and pushing to the GitHub Gist |
+| `sw.js`, `manifest.webmanifest`, `icon-*.png` | PWA install and offline shell |
+| `*.test.js` | unit tests for the Node test runner (no dependencies) |
 | `tools/make-icons.js` | dependency-free PNG icon generator |
