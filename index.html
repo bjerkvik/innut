@@ -52,7 +52,7 @@
     .flex { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .flex-pos { color: var(--green); }
     .flex-neg { color: var(--red); }
-    .copy-btn, .btn {
+    .btn {
       background: var(--indigo-2); color: #fff; border: none; border-radius: 10px;
       padding: 10px 14px; font-size: 0.95rem; font-weight: 600; cursor: pointer;
     }
@@ -340,12 +340,6 @@
 
       // totals
       const d = calc.computeDay(data, today);
-      const copyBtn = el('button', { class: 'copy-btn', text: 'Copy' });
-      copyBtn.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(calc.formatHours(d.netHours)); copyBtn.textContent = 'Copied ✓'; }
-        catch { copyBtn.textContent = calc.formatHours(d.netHours); }
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
-      });
       card.appendChild(el('div', { class: 'totals' }, [
         el('div', {}, [
           el('div', { class: 'net-label', text: 'Net hours today' }),
@@ -355,7 +349,6 @@
           el('div', { class: 'net-label', text: 'Flex' }),
           flexEl(d.flex),
         ]),
-        copyBtn,
       ]));
 
       root.appendChild(card);
