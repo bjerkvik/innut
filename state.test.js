@@ -38,6 +38,19 @@ test('clockOut throws if nothing open', () => {
   assert.throws(() => clockOut(emptyData(), { time: '12:00' }, ctx('x', 't')));
 });
 
+test('clockOut closes a stale session from an earlier day at 23:59', () => {
+  let d = clockIn(emptyData(), { date: '2026-08-12', time: '08:45' }, ctx('s1', 't1'));
+  d = clockOut(d, { date: '2026-08-13', time: '08:01' }, ctx('x', 't2'));
+  assert.equal(d.sessions[0].end, '23:59');
+  assert.equal(findOpenSession(d), null);
+});
+
+test('clockOut clamps a same-day end to the start instead of inverting', () => {
+  let d = clockIn(emptyData(), { date: '2026-08-12', time: '08:45' }, ctx('s1', 't1'));
+  d = clockOut(d, { date: '2026-08-12', time: '08:01' }, ctx('x', 't2'));
+  assert.equal(d.sessions[0].end, '08:45');
+});
+
 test('addSession appends a closed session', () => {
   const d = addSession(emptyData(), { date: '2026-06-23', start: '13:00', end: '16:00' }, ctx('s9', 't9'));
   assert.equal(d.sessions.length, 1);

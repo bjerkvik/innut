@@ -389,7 +389,7 @@
       const now = localNow();
       try {
         data = state.findOpenSession(data)
-          ? state.clockOut(data, { time: now.time }, newCtx())
+          ? state.clockOut(data, { date: now.date, time: now.time }, newCtx())
           : state.clockIn(data, { date: now.date, time: now.time }, newCtx());
       } catch (e) { alert(e.message); return; }
       saveData(); rerender();
@@ -453,7 +453,7 @@
     function backupMessage(res) {
       switch (res) {
         case 'synced': return ['✓ Synced with GitHub', 'ok'];
-        case 'error': return ['✗ Could not sync — check your token', 'err'];
+        case 'error': return ['✗ ' + syncErrorText(), 'err'];
         case 'offline': return ['Saved on this device — will sync when back online', ''];
         case 'busy': return ['Syncing…', ''];
         case 'local': return ['Enter a token, then tap Save', ''];
@@ -508,7 +508,12 @@
     }
 
     // ---- Sync engine ----
-    let syncTimer = null, syncing = false, dirty = false;
+    let syncTimer = null, syncing = false, dirty = false, lastSyncError = '';
+    function syncErrorText() {
+      if (/failed: (401|403)/.test(lastSyncError)) return 'Could not sync — check your token';
+      if (/fetch/i.test(lastSyncError)) return 'Could not reach GitHub — check your connection';
+      return 'Sync failed: ' + lastSyncError;
+    }
     function setSync(stateCode, msg) {
       const map = { local: ['s-muted', 'local only'], syncing: ['s-amber', 'syncing'], synced: ['s-green', 'synced'], offline: ['s-muted', 'offline'], error: ['s-red', 'error'] };
       const [cls, label] = map[stateCode] || map.local;
@@ -539,6 +544,7 @@
         dirty = false; setSync('synced');
         return 'synced';
       } catch (e) {
+        lastSyncError = e.message;
         setSync(navigator.onLine ? 'error' : 'offline', e.message);
         return navigator.onLine ? 'error' : 'offline';
       } finally { syncing = false; }
@@ -580,7 +586,9 @@
     }
     expandedWeeks.add(calc.weekStartKey(localNow().date)); // current week open by default
     setupCollapseObserver();
-    rerender();
+    // A render crash must not stop boot: the startup sync below is what pulls
+    // repaired data down, so it has to run even when local data renders badly.
+    try { rerender(); } catch (e) { console.error(e); }
     setInterval(tickRunning, 1000);
     doFullSync(true);
   </script>

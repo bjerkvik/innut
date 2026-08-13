@@ -28,6 +28,14 @@ test('dayGrossMinutes sums only closed sessions', () => {
   assert.equal(dayGrossMinutes(sessions), 440);
 });
 
+test('dayGrossMinutes counts an inverted session as zero instead of throwing', () => {
+  const sessions = [
+    { id: 'a', date: '2026-08-12', start: '08:45', end: '08:01' }, // corrupt: closed next morning
+    { id: 'b', date: '2026-08-12', start: '12:30', end: '15:30' },
+  ];
+  assert.equal(dayGrossMinutes(sessions), 180);
+});
+
 test('isWeekend detects Sat/Sun', () => {
   assert.equal(isWeekend('2026-06-23'), false); // Tuesday
   assert.equal(isWeekend('2026-06-20'), true);  // Saturday

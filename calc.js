@@ -11,9 +11,12 @@ export function minutesBetween(start, end) {
 }
 
 export function dayGrossMinutes(sessions) {
+  // Stored data may hold an inverted session (end < start, e.g. synced from an
+  // older app version); count it as zero rather than letting a throw take down
+  // rendering and sync. minutesBetween stays strict for form validation.
   return sessions
     .filter((s) => s.end != null)
-    .reduce((sum, s) => sum + minutesBetween(s.start, s.end), 0);
+    .reduce((sum, s) => sum + Math.max(0, parseHM(s.end) - parseHM(s.start)), 0);
 }
 
 export function isWeekend(dateStr) {

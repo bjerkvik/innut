@@ -17,11 +17,14 @@ export function clockIn(data, { date, time }, ctx) {
   return touch({ ...data, sessions: [...data.sessions, session] }, ctx.now);
 }
 
-export function clockOut(data, { time }, ctx) {
+export function clockOut(data, { date, time }, ctx) {
   const open = findOpenSession(data);
   if (!open) throw new Error('not clocked in');
+  // A session left open from an earlier day closes at that day's end, and a
+  // same-day end can never precede its start — either would corrupt the doc.
+  const end = date && open.date !== date ? '23:59' : (time < open.start ? open.start : time);
   const sessions = data.sessions.map((s) =>
-    s.id === open.id ? { ...s, end: time, updatedAt: ctx.now } : s);
+    s.id === open.id ? { ...s, end, updatedAt: ctx.now } : s);
   return touch({ ...data, sessions }, ctx.now);
 }
 
