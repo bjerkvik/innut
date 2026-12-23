@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#312E81" />
   <title>Innut</title>
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -167,10 +167,67 @@
     .sheet-status { font-size: 0.9rem; margin-top: 14px; min-height: 1.2em; color: var(--muted); font-weight: 600; }
     .sheet-status.ok { color: var(--green); }
     .sheet-status.err { color: var(--red); }
+
+    /* views: clock | week | table, picked by data-view on <body> */
+    body:not([data-view=clock]) .clock-view, body:not([data-view=week]) .week-view,
+    body:not([data-view=table]) .table-view, body[data-view=clock] .back-btn,
+    body:not([data-view=clock]) .brand { display: none; }
+    .back-btn { min-height: 44px; }
+    .wide-btn { width: 100%; min-height: 50px; margin-top: 14px; font-size: 1rem; font-family: inherit; }
+
+    /* project hours */
+    .week-nav { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 14px; }
+    .week-nav .week-title { font-weight: 700; font-size: 1.05rem; }
+    .sq-btn {
+      width: 46px; height: 46px; flex: none; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--panel-2); color: var(--text); font-size: 1.5rem; line-height: 1; font-family: inherit;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .sq-btn.plus { background: var(--indigo-2); }
+    .sq-btn:active { transform: scale(0.95); }
+    .day-chips { display: flex; gap: 6px; margin-bottom: 14px; }
+    .day-chip {
+      flex: 1 1 0; min-width: 0; padding: 9px 0; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--panel); color: var(--muted); font-family: inherit; font-size: 0.8rem; cursor: pointer;
+    }
+    .day-chip b { display: block; margin-top: 3px; color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; }
+    .day-chip.over b { color: #F87171; }
+    .day-chip.on { background: var(--indigo-2); color: #fff; }
+    .day-title { font-weight: 700; margin-bottom: 10px; }
+    .proj { display: flex; align-items: center; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .proj-name {
+      flex: 1; min-width: 0; min-height: 44px; padding: 0; border: none; background: none; color: var(--text);
+      font-family: inherit; font-size: 0.98rem; font-weight: 600; line-height: 1.25; text-align: left;
+      overflow-wrap: anywhere; cursor: pointer;
+    }
+    .proj-name small { display: block; color: var(--muted); font-weight: 400; }
+    .proj input {
+      width: 52px; height: 46px; flex: none; padding: 0; text-align: center; border-radius: 10px;
+      border: 1px solid transparent; background: transparent; color: var(--text);
+      font-family: inherit; font-size: 1.15rem; font-weight: 700;
+    }
+    .proj input:focus { border-color: var(--indigo-2); background: var(--panel-2); outline: none; }
+    .week-view .add-btn { min-height: 44px; font-family: inherit; font-size: 0.95rem; }
+    .rest-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; color: var(--muted); }
+    .rest-row b { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    .rest-row.over b, .over-note, .x-grid .neg { color: #F87171; }
+    .over-note { font-size: 0.85rem; margin-top: 6px; }
+
+    /* Xledger table */
+    .x-row { padding: 9px 0; border-top: 1px solid var(--line); }
+    .x-label { color: var(--muted); font-size: 0.88rem; margin-bottom: 3px; overflow-wrap: anywhere; }
+    .x-grid { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .x-grid.seven { font-size: 0.85rem; }
+    .x-days { color: var(--muted); font-size: 0.85rem; font-weight: 400; padding-bottom: 6px; }
+    .x-total .x-label, .x-total .x-grid { font-weight: 800; color: var(--text); }
+    .field { display: block; margin-top: 12px; color: var(--muted); font-size: 0.88rem; }
+    .field input { display: block; width: 100%; margin-top: 6px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-family: inherit; font-size: 1rem; }
+    .remove-btn { background: none; border: none; color: #F87171; }
   </style>
 </head>
-<body>
+<body data-view="clock">
   <header class="topbar">
+    <button class="btn secondary back-btn" id="back-btn">‹ Back</button>
     <span class="brand">inn<span class="dot">·</span>ut</span>
     <div class="topbar-right">
       <button class="sync-pill" id="sync-pill" title="Tap to sync now">
@@ -179,17 +236,24 @@
       </button>
       <button class="menu-btn" id="open-backup" aria-label="Backup & Sync" title="Backup & Sync">⚙</button>
     </div>
-    <div class="miniclock" id="miniclock"></div>
+    <div class="miniclock clock-view" id="miniclock"></div>
   </header>
 
-  <section id="today"></section>
+  <section class="clock-view" id="today"></section>
 
-  <section id="history-wrap">
+  <section class="clock-view" id="history-wrap">
     <h2>History</h2>
     <div id="history"></div>
   </section>
 
+  <section class="week-view" id="week"></section>
+  <section class="table-view" id="table"></section>
+
   <div class="backdrop" id="backdrop"></div>
+  <section class="sheet" id="sheet-project">
+    <div class="sheet-head"><h2 id="project-title">Project</h2><button class="sheet-close" id="close-project">Cancel</button></div>
+    <div class="sheet-body" id="project-form"></div>
+  </section>
   <section class="sheet" id="sheet-backup" aria-hidden="true">
     <div class="sheet-head"><h2>Backup &amp; Sync</h2><button class="sheet-close" id="close-backup">Done</button></div>
     <div class="sheet-body" id="backup"></div>
@@ -199,12 +263,17 @@
     import * as calc from './calc.js';
     import * as state from './state.js';
     import { mergeData } from './merge.js';
-    import * as sync from './sync.js';
+    import * as projects from './projects.js';
+    import { createSyncer } from './sync.js';
 
     const LS_DATA = 'innut.data', LS_TOKEN = 'innut.token', LS_GIST = 'innut.gistId';
     const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const expanded = new Set(); // which history dates are open
     const expandedWeeks = new Set(); // which weeks (Monday keys) are open
+    let view = 'clock';           // clock | week | table
+    let selectedDate = null;      // day shown in the week view
+    let renderedDate = null;      // calendar day the screen was last drawn for
+    let renderPending = false;    // a background redraw waiting for a field to lose focus
 
     function localNow() {
       const d = new Date();
@@ -332,6 +401,7 @@
         onclick: onToggle,
       });
       card.appendChild(toggleBtn);
+      card.appendChild(el('button', { class: 'btn wide-btn', text: 'Project hours ›', onclick: openWeek }));
       observeClockBtn(toggleBtn);
 
       // today's sessions + lunch
@@ -445,6 +515,166 @@
       return el('div', { class: 'hist-day' }, [head, body]);
     }
 
+    // ---- Project hours: week view ----
+    const X_DAYS = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
+    const weekday = (date) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
+    const dayTitle = (date) => `${WD[weekday(date)]} ${Number(date.slice(8))} ${calc.MONTHS[Number(date.slice(5, 7)) - 1]}`;
+    const trimHours = (h) => String(h).replace('.', ',');
+
+    // Today, or that week's Friday on a weekend with nothing logged.
+    function defaultDay() {
+      const today = localNow().date;
+      const dates = projects.weekDates(data, calc.weekStartKey(today));
+      return dates.includes(today) ? today : dates[4];
+    }
+    function moveWeek(weeks) {
+      const monday = calc.addDays(calc.weekStartKey(selectedDate), weeks * 7);
+      const today = localNow().date;
+      selectedDate = calc.weekStartKey(today) === monday ? defaultDay() : monday;
+      renderWeek(); renderTable();
+    }
+    function weekNav() {
+      return el('div', { class: 'week-nav' }, [
+        el('button', { class: 'sq-btn', text: '‹', 'aria-label': 'Previous week', onclick: () => moveWeek(-1) }),
+        el('span', { class: 'week-title', text: projects.weekTitle(calc.weekStartKey(selectedDate)) }),
+        el('button', { class: 'sq-btn', text: '›', 'aria-label': 'Next week', onclick: () => moveWeek(1) }),
+      ]);
+    }
+
+    function renderWeek() {
+      const date = selectedDate;
+      const dates = projects.weekDates(data, calc.weekStartKey(date));
+      if (!dates.includes(date)) { selectedDate = dates[4]; renderWeek(); return; }
+
+      // Changing hours updates these nodes in place. Rebuilding them would swallow a tap on
+      // + or − made while a number field still has focus.
+      const refreshers = [];
+      const refresh = () => refreshers.forEach((f) => f());
+
+      const chips = el('div', { class: 'day-chips' }, dates.map((d) => {
+        const hours = el('b');
+        const chip = el('button', { class: 'day-chip', onclick: () => { selectedDate = d; renderWeek(); } }, [
+          el('span', { text: WD[weekday(d)] }), hours,
+        ]);
+        refreshers.push(() => {
+          const s = projects.daySplit(data, d);
+          hours.textContent = s.pending ? '…' : calc.formatHours(s.net);
+          chip.className = 'day-chip' + (d === date ? ' on' : '') + (!s.pending && s.rest < 0 ? ' over' : '');
+        });
+        return chip;
+      }));
+
+      const card = el('div', { class: 'card' }, [el('div', { class: 'day-title', text: dayTitle(date) })]);
+      const list = projects.projectsForDay(data, date);
+      if (list.length === 0) card.appendChild(el('div', { class: 'empty', text: 'Add the projects you use in Xledger. You only do this once.' }));
+      for (const p of list) {
+        const input = el('input', { type: 'text', inputmode: 'decimal', enterkeyhint: 'done', autocomplete: 'off', 'aria-label': `Hours on ${p.name}` });
+        const show = () => { input.value = trimHours(projects.getHours(data, date, p.id)); };
+        const set = (hours) => {
+          data = projects.setProjectHours(data, date, p.id, hours, newCtx());
+          saveData(); refresh();
+        };
+        const bump = (step) => () => set(projects.getHours(data, date, p.id) + step);
+        input.addEventListener('focus', () => input.select());
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+        input.addEventListener('change', () => {
+          const hours = projects.parseHours(input.value);
+          if (hours === null) show(); else set(hours);
+        });
+        refreshers.push(show);
+        card.appendChild(el('div', { class: 'proj' }, [
+          el('button', { class: 'proj-name', title: 'Edit project', onclick: () => openProject(p) }, [
+            el('span', { text: p.name }), p.code ? el('small', { text: p.code }) : null,
+          ]),
+          el('button', { class: 'sq-btn', text: '−', 'aria-label': `One hour less on ${p.name}`, onclick: bump(-1) }),
+          input,
+          el('button', { class: 'sq-btn plus', text: '+', 'aria-label': `One hour more on ${p.name}`, onclick: bump(1) }),
+        ]));
+      }
+      card.appendChild(el('button', { class: 'add-btn', text: '+ project', onclick: () => openProject(null) }));
+
+      const restValue = el('b');
+      const restRow = el('div', { class: 'rest-row' }, [el('span', { text: 'TIME (the rest)' }), restValue]);
+      const note = el('div', { class: 'over-note' });
+      refreshers.push(() => {
+        const s = projects.daySplit(data, date);
+        const over = !s.pending && s.rest < 0;
+        restValue.textContent = s.pending ? 'after clock-out' : projects.formatComma(s.rest);
+        restRow.className = 'rest-row' + (over ? ' over' : '');
+        note.textContent = over ? `${projects.formatComma(-s.rest)} h more on projects than you worked` : '';
+      });
+      card.append(restRow, note);
+      refresh();
+
+      document.getElementById('week').replaceChildren(weekNav(), chips, card,
+        el('button', { class: 'btn wide-btn', text: 'Show Xledger table', onclick: () => { renderTable(); go('table'); } }));
+    }
+
+    // ---- Xledger table ----
+    function renderTable() {
+      const t = projects.xledgerTable(data, calc.weekStartKey(selectedDate));
+      const grid = (cells, cls = '') => el('div', { class: 'x-grid' + (t.dates.length > 5 ? ' seven' : '') + cls }, cells);
+      const numbers = (cells) => grid(cells.map((v) => el('span', {
+        class: v < 0 ? 'neg' : '', text: v === null ? '…' : v === 0 ? '–' : projects.formatComma(v),
+      })));
+      const card = el('div', { class: 'card' }, [
+        grid(t.dates.map((d) => el('span', { text: X_DAYS[weekday(d)] })), ' x-days'),
+        ...t.rows.map((r) => el('div', { class: 'x-row' }, [
+          el('div', { class: 'x-label', text: [r.code, r.label].filter(Boolean).join(' ') }), numbers(r.cells),
+        ])),
+        el('div', { class: 'x-row x-total' }, [el('div', { class: 'x-label', text: 'Total' }), numbers(t.total)]),
+      ]);
+      document.getElementById('table').replaceChildren(...[
+        weekNav(), card,
+        t.pending ? el('div', { class: 'hint', text: '… is filled in after you clock out.' }) : null,
+      ].filter(Boolean));
+    }
+
+    // ---- add / edit project ----
+    function openProject(project) {
+      const name = el('input', { type: 'text', value: project ? project.name : '', autocomplete: 'off', enterkeyhint: 'next' });
+      const code = el('input', { type: 'text', value: project ? project.code : '', autocomplete: 'off', enterkeyhint: 'done' });
+      const status = el('div', { class: 'sheet-status err' });
+      const finish = (next) => { data = next; saveData(); history.back(); };
+      const save = () => {
+        const values = { name: name.value.trim(), code: code.value.trim() };
+        if (!values.name) { status.textContent = 'Give the project a name'; name.focus(); return; }
+        finish(project
+          ? projects.updateProject(data, project.id, { ...values, active: true }, newCtx())
+          : projects.addProject(data, values, newCtx()));
+      };
+      name.addEventListener('keydown', (e) => { if (e.key === 'Enter') code.focus(); });
+      code.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+      document.getElementById('project-title').textContent = project ? 'Edit project' : 'New project';
+      document.getElementById('project-form').replaceChildren(...[
+        el('label', { class: 'field', text: 'Name' }, [name]),
+        el('label', { class: 'field', text: 'Xledger number (optional)' }, [code]),
+        status,
+        el('button', { class: 'btn wide-btn', text: 'Save', onclick: save }),
+        project && project.active ? el('button', { class: 'btn wide-btn remove-btn', text: 'Remove from list (keeps old hours)', onclick: () =>
+          finish(projects.updateProject(data, project.id, { active: false }, newCtx())) }) : null,
+      ].filter(Boolean));
+      history.pushState({ view: 'week', sheet: true }, '');
+      document.getElementById('sheet-project').classList.add('open');
+      document.getElementById('backdrop').classList.add('open');
+      if (!project) name.focus({ preventScroll: true });
+    }
+
+    // ---- moving between views (the phone's back button works through browser history) ----
+    function go(next) { history.pushState({ view: next }, ''); showView(next); }
+    function openWeek() { selectedDate = defaultDay(); renderWeek(); go('week'); }
+    function showView(next) {
+      if (next !== view) window.scrollTo(0, 0);
+      view = next;
+      document.body.dataset.view = next;
+    }
+    window.addEventListener('popstate', (e) => {
+      document.activeElement?.blur(); // saves a number still being typed
+      closeSheet();
+      rerender();
+      showView(e.state?.view || 'clock');
+    });
+
     // ---- Backup & token ----
     function setBackupStatus(msg, kind) {
       const n = document.getElementById('backup-status');
@@ -455,14 +685,13 @@
         case 'synced': return ['✓ Synced with GitHub', 'ok'];
         case 'error': return ['✗ ' + syncErrorText(), 'err'];
         case 'offline': return ['Saved on this device — will sync when back online', ''];
-        case 'busy': return ['Syncing…', ''];
         case 'local': return ['Enter a token, then tap Save', ''];
         default: return ['', ''];
       }
     }
     async function syncWithFeedback(working) {
       setBackupStatus(working, '');
-      const [msg, kind] = backupMessage(await doFullSync(true));
+      const [msg, kind] = backupMessage(await syncNow());
       setBackupStatus(msg, kind);
     }
 
@@ -485,7 +714,7 @@
 
       root.appendChild(el('div', { class: 'sheet-status', id: 'backup-status' }));
 
-      root.appendChild(el('div', { class: 'hint', text: 'Your data auto-saves to a private GitHub gist. Keep the token in a password manager — it is your restore key if you ever clear browser data.' }));
+      root.appendChild(el('div', { class: 'hint', text: 'Your data auto-saves to a secret GitHub gist (anyone with its link can read it). Keep the token in a password manager — it is your restore key if you ever clear browser data.' }));
     }
 
     function onExport() {
@@ -500,21 +729,21 @@
         try {
           const incoming = JSON.parse(await file.text());
           data = mergeData(data, incoming);
-          localStorage.setItem(LS_DATA, JSON.stringify(data));
-          rerender(); scheduleSync();
+          saveData(); rerender();
         } catch (e) { alert('Could not import: ' + e.message); }
       });
       input.click();
     }
 
     // ---- Sync engine ----
-    let syncTimer = null, syncing = false, dirty = false, lastSyncError = '';
+    let syncTimer = null, lastSyncError = '';
     function syncErrorText() {
       if (/failed: (401|403)/.test(lastSyncError)) return 'Could not sync — check your token';
       if (/fetch/i.test(lastSyncError)) return 'Could not reach GitHub — check your connection';
       return 'Sync failed: ' + lastSyncError;
     }
     function setSync(stateCode, msg) {
+      if (msg) lastSyncError = msg;
       const map = { local: ['s-muted', 'local only'], syncing: ['s-amber', 'syncing'], synced: ['s-green', 'synced'], offline: ['s-muted', 'offline'], error: ['s-red', 'error'] };
       const [cls, label] = map[stateCode] || map.local;
       const dot = document.getElementById('sync-dot'), txt = document.getElementById('sync-text'), pill = document.getElementById('sync-pill');
@@ -522,38 +751,53 @@
       if (txt) txt.textContent = label;
       if (pill) pill.title = msg || 'Tap to sync now';
     }
+    const syncer = createSyncer({
+      getToken: () => localStorage.getItem(LS_TOKEN),
+      getGistId: () => localStorage.getItem(LS_GIST),
+      setGistId: (id) => localStorage.setItem(LS_GIST, id),
+      getData: () => data,
+      applyRemote: (remote) => {
+        const before = JSON.stringify(data);
+        data = mergeData(data, remote);
+        const after = JSON.stringify(data);
+        if (after === before) return;
+        localStorage.setItem(LS_DATA, after);
+        backgroundRender();
+      },
+      onState: setSync,
+      isOnline: () => navigator.onLine,
+    });
+    function syncNow() { clearTimeout(syncTimer); return syncer.sync(); }
     function scheduleSync() {
-      dirty = true;
+      syncer.markChanged();
       clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => doFullSync(false), 2000);
+      syncTimer = setTimeout(syncNow, 2000);
     }
-    async function doFullSync(pullFirst) {
-      const token = localStorage.getItem(LS_TOKEN);
-      if (!token) { setSync('local'); return 'local'; }
-      if (syncing) return 'busy';
-      syncing = true; setSync('syncing');
-      try {
-        let gistId = localStorage.getItem(LS_GIST) || await sync.findGist(token);
-        if (gistId) localStorage.setItem(LS_GIST, gistId);
-        if (pullFirst && gistId) {
-          const remote = await sync.pullGist(token, gistId);
-          if (remote) { data = mergeData(data, remote); localStorage.setItem(LS_DATA, JSON.stringify(data)); rerender(); }
-        }
-        gistId = await sync.pushGist(token, gistId, data);
-        localStorage.setItem(LS_GIST, gistId);
-        dirty = false; setSync('synced');
-        return 'synced';
-      } catch (e) {
-        lastSyncError = e.message;
-        setSync(navigator.onLine ? 'error' : 'offline', e.message);
-        return navigator.onLine ? 'error' : 'offline';
-      } finally { syncing = false; }
+    window.addEventListener('online', syncNow);
+
+    // ---- background refresh: reopened app, new day, data from another device ----
+    const isEditing = () => document.activeElement?.matches('input');
+    function backgroundRender() {
+      if (isEditing()) { renderPending = true; return; }
+      renderPending = false;
+      try { rerender(); } catch (e) { console.error(e); }
     }
-    window.addEventListener('online', () => { if (dirty) doFullSync(false); });
+    // Wait a moment after a field loses focus, so the tap that took the focus still lands.
+    document.addEventListener('focusout', () => setTimeout(() => { if (renderPending) backgroundRender(); }, 400));
+    function checkNewDay() {
+      const today = localNow().date;
+      if (today === renderedDate || renderPending) return;
+      expandedWeeks.add(calc.weekStartKey(today));
+      backgroundRender();
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { checkNewDay(); syncNow(); }
+      else if (syncer.isDirty()) syncNow(); // do not wait for the timer when leaving the app
+    });
 
     // ---- Backup & Sync menu (bottom sheet) ----
     function openBackup() { renderBackup(); document.getElementById('sheet-backup').classList.add('open'); document.getElementById('backdrop').classList.add('open'); }
-    function closeSheet() { document.getElementById('sheet-backup').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
+    function closeSheet() { document.getElementById('sheet-backup').classList.remove('open'); document.getElementById('sheet-project').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
 
     // ---- collapsing header: reveal the mini clock when the big button leaves the top ----
     let collapseObserver = null;
@@ -572,11 +816,18 @@
     }
 
     // ---- boot ----
-    function rerender() { renderToday(); renderMiniClock(); renderHistory(); renderBackup(); }
+    function rerender() {
+      renderedDate = localNow().date;
+      renderToday(); renderMiniClock(); renderHistory(); renderWeek(); renderTable();
+    }
     document.getElementById('open-backup').addEventListener('click', openBackup);
     document.getElementById('close-backup').addEventListener('click', closeSheet);
-    document.getElementById('backdrop').addEventListener('click', closeSheet);
-    document.getElementById('sync-pill').addEventListener('click', () => doFullSync(true));
+    document.getElementById('backdrop').addEventListener('click', () => {
+      if (document.getElementById('sheet-project').classList.contains('open')) history.back(); else closeSheet();
+    });
+    document.getElementById('close-project').addEventListener('click', () => history.back());
+    document.getElementById('back-btn').addEventListener('click', () => history.back());
+    document.getElementById('sync-pill').addEventListener('click', syncNow);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
       let reloaded = false;
@@ -585,12 +836,14 @@
       });
     }
     expandedWeeks.add(calc.weekStartKey(localNow().date)); // current week open by default
+    selectedDate = defaultDay();
     setupCollapseObserver();
+    showView(history.state?.view || 'clock');
     // A render crash must not stop boot: the startup sync below is what pulls
     // repaired data down, so it has to run even when local data renders badly.
     try { rerender(); } catch (e) { console.error(e); }
-    setInterval(tickRunning, 1000);
-    doFullSync(true);
+    setInterval(() => { tickRunning(); checkNewDay(); }, 1000);
+    syncNow();
   </script>
 </body>
 </html>

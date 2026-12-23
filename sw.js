@@ -1,8 +1,8 @@
 // sw.js — network-first so new deploys are picked up automatically,
 // with a cache fallback so the app still launches offline.
-const CACHE = 'innut-v2';
+const CACHE = 'innut-v3';
 const SHELL = [
-  './', './index.html', './calc.js', './merge.js', './state.js', './sync.js',
+  './', './index.html', './calc.js', './merge.js', './projects.js', './state.js', './sync.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
 ];
 
@@ -28,8 +28,10 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+        if (res.ok) {   // never let an error page replace a working offline copy
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+        }
         return res;
       })
       .catch(() => caches.match(e.request).then((hit) => hit || caches.match('./index.html')))

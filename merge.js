@@ -5,6 +5,15 @@ function maxStr(a, b) {
   return a > b ? a : b;
 }
 
+// Union of two keyed maps; per key the entry with the latest updatedAt wins.
+function mergeNewest(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [key, entry] of Object.entries(b)) {
+    if (!out[key] || (entry.updatedAt || '') > (out[key].updatedAt || '')) out[key] = entry;
+  }
+  return out;
+}
+
 export function mergeData(a, b) {
   // Sessions: union by id, latest updatedAt wins
   const byId = new Map();
@@ -27,20 +36,13 @@ export function mergeData(a, b) {
     sessions.push(s);
   }
 
-  // Lunch overrides: union by date, latest updatedAt wins
-  const lunchOverrides = {};
-  for (const src of [a.lunchOverrides || {}, b.lunchOverrides || {}]) {
-    for (const [date, o] of Object.entries(src)) {
-      const existing = lunchOverrides[date];
-      if (!existing || (o.updatedAt || '') > (existing.updatedAt || '')) lunchOverrides[date] = o;
-    }
-  }
-
   return {
     version: 1,
     updatedAt: maxStr(a.updatedAt, b.updatedAt),
     sessions: sessions.sort((x, y) => (x.date + x.start).localeCompare(y.date + y.start)),
-    lunchOverrides,
+    lunchOverrides: mergeNewest(a.lunchOverrides, b.lunchOverrides),
     deleted,
+    projects: mergeNewest(a.projects, b.projects),
+    projectHours: mergeNewest(a.projectHours, b.projectHours),
   };
 }

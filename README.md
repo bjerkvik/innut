@@ -10,7 +10,7 @@ and shows the net time as an exact two-decimal number.
 </p>
 
 No framework, no build step, no dependencies. Your data lives in the browser (`localStorage`) and
-mirrors to a private GitHub Gist, so it survives clearing browser data or switching devices.
+mirrors to a secret (unlisted) GitHub Gist, so it survives clearing browser data or switching devices.
 
 ## The daily rules it bakes in
 
@@ -19,10 +19,18 @@ mirrors to a private GitHub Gist, so it survives clearing browser data or switch
 - The daily norm is 7.5 h on weekdays and 0 on weekends, so any weekend work shows up as positive flex.
 - Net hours = time worked minus lunch, never below 0, rounded to two decimals.
 
+## Project hours and the Xledger table
+
+Tap **Project hours** under the clock button, pick a day, and use **+** and **−** (or tap the number to
+type something like `1,5`). Whatever you do not assign goes to TIME. **Show Xledger table** gives the
+whole week in Xledger's layout, ready to type in.
+
+Projects are added once and stored with your other data, never in this repository.
+
 ## Run the tests
 
 ```bash
-npm test    # node --test, covers calc, merge, state, and sync
+npm test    # node --test, covers calc, merge, state, projects, and sync
 ```
 
 ## Local development
@@ -43,7 +51,7 @@ node tools/make-icons.js    # writes icon-192.png and icon-512.png
 1. On GitHub, open **Settings → Developer settings → Personal access tokens → Tokens (classic) →
    Generate new token**. Give it the **`gist`** scope and nothing else, then copy the token.
 2. Open the app, paste the token into the **Backup & Sync** field, and tap **Save**. The app creates
-   a private gist called `innut-data.json` and pushes your data to it.
+   a secret gist called `innut-data.json` and pushes your data to it.
 3. Save the token in a password manager. It is your restore key: if you ever clear browser data or
    move to a new phone, paste the token and tap **Restore from GitHub** to get everything back.
 
@@ -65,7 +73,8 @@ back in. Importing on top of existing data is safe, since entries merge by id.
 | `calc.js` | pure calculations: durations, default lunch, net, flex, rounding |
 | `merge.js` | pure sync-merge and conflict resolution |
 | `state.js` | pure state transitions: clock in/out, edit, delete, lunch override |
-| `sync.js` | reading from and pushing to the GitHub Gist |
+| `projects.js` | pure logic for project hours and the Xledger week table |
+| `sync.js` | the GitHub Gist and the fetch, merge, upload cycle |
 | `sw.js`, `manifest.webmanifest`, `icon-*.png` | PWA install and offline shell |
 | `*.test.js` | unit tests for the Node test runner (no dependencies) |
 | `tools/make-icons.js` | dependency-free PNG icon generator |

@@ -1,6 +1,6 @@
 // state.js — pure state transitions over the data document
 export function emptyData() {
-  return { version: 1, updatedAt: '', sessions: [], lunchOverrides: {}, deleted: {} };
+  return { version: 1, updatedAt: '', sessions: [], lunchOverrides: {}, deleted: {}, projects: {}, projectHours: {} };
 }
 
 export function findOpenSession(data) {

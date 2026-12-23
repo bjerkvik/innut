@@ -54,7 +54,7 @@ export function formatHours(h) {
   return h.toFixed(2);
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function toKey(dt) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -64,7 +64,7 @@ function toKey(dt) {
 // Shift a YYYY-MM-DD key by whole calendar days. Uses setDate() on local date
 // components — NOT epoch-ms arithmetic — so it never crosses a DST boundary and
 // lands on the wrong calendar day (e.g. 23:00 the previous Sunday).
-function addDays(dateStr, n) {
+export function addDays(dateStr, n) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
   dt.setDate(dt.getDate() + n);
